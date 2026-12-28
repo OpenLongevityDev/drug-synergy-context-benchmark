@@ -1,0 +1,6 @@
+# Tested with CPython 3.13
+matplotlib==3.11.2
+numpy==2.2.4
+openpyxl==3.1.5
+fonttools==4.69.1
+pillow==13.0.0

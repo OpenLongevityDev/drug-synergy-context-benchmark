@@ -1,0 +1,7 @@
+fold,schedule,record,drug_a,drug_b,cell,origin,label,response,E,RNA-free,Reassigned
+0,1,1,A,B,L1,O1,1,20,0.9,0.8,0.8
+0,1,2,B,A,L2,O2,0,1,0.1,0.8,0.4
+0,1,3,C,D,L1,O1,0,7,0.3,0.2,0.6
+0,1,4,C,D,L2,O2,1,16,0.7,0.2,0.4
+0,1,5,A,C,L1,O1,0,0,0.1,0.1,0.2
+0,1,6,A,C,L2,O2,0,6,0.2,0.1,0.3

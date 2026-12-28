@@ -1,0 +1,3 @@
+-r Figures/code/requirements.txt
+# Additional dependency for the residual pilot
+scipy==1.15.3

@@ -1,0 +1,22 @@
+# Keep local inputs and prediction archives out of the public code repository.
+*.npz
+*.npy
+*.parquet
+*.pkl
+*.xlsx
+*.tsv
+*.csv
+!Analysis/example.csv
+*.docx
+*.pdf
+*.zip
+*.gz
+__pycache__/
+*.py[cod]
+.DS_Store
+.venv/
+.env
+.env.*
+reproduced/
+outputs/
+example-results.json
