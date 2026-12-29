@@ -1,3 +1,4 @@
 -r Figures/code/requirements.txt
-# Additional dependency for the residual pilot
+# Additional dependencies for statistical analyses and Common validation
 scipy==1.15.3
+duckdb==2.0.1

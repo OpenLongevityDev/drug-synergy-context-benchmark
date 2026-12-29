@@ -151,23 +151,32 @@ def draw(data):
         112.3,
         7.4,
     )
-    for x, name in [(101, "Matched (%)"), (133, "Reassigned (%)")]:
-        text(fig, x, 118, name, 7.35, weight="bold", ha="center")
-    for x, name in [
-        (99, "Obs."),
-        (113.5, "Exp."),
-        (131, "Obs."),
-        (145.5, "Exp."),
-        (168, "Dyads"),
-    ]:
-        text(fig, x, 122, name, 7.15, ha="right", weight="bold")
+    for x, title in [(90.2, "Matched"), (127, "Reassigned")]:
+        text(fig, x, 117.6, title, 7.55, weight="bold", ha="center")
+    for x, title in [(149.3, "Excess"), (163.5, "Eligible")]:
+        text(fig, x, 117.6, title, 7.1, weight="bold", ha="center")
+    headings = [
+        (83.5, "Obs."),
+        (95.1, "Exp."),
+        (108, "Excess"),
+        (120.1, "Obs."),
+        (131.7, "Exp."),
+        (144.6, "Excess"),
+        (157.0, "diff."),
+        (169.2, "dyads"),
+    ]
+    for x, title in headings:
+        text(fig, x, 122, title, 7.1, ha="right", weight="bold")
     top, height = 124.5, 43.5
-    ax = axes(fig, 26.5, top, 57, height)
+    ax = axes(fig, 26.5, top, 44.8, height)
     rows(ax)
     ax.set_xlim(-1, 31)
     ax.set_xticks([0, 5, 10, 15, 20, 25, 30])
-    ax.set_xlabel("Both orderings correct (%)")
+    ax.set_xlabel("Both orders correct (%)")
     vals = index([r for r in data["Reversals"] if r["tolerance"] == 0], "model", "condition")
+    joint = index(data["Joint deletions"], "model")
+    symmetric = index([r for r in data["Order replay"] if r["scoring"] == "Cached symmetric"],
+                      "model", "condition")
     for i, m in enumerate(MODELS):
         matched, reassigned = vals[m, E], vals[m, SHUFFLE]
         for r in (matched, reassigned, vals[m, FREE]):
@@ -175,10 +184,34 @@ def draw(data):
             for key in ("eligible_dyads", "comparisons"):
                 same(r[key], matched[key], (m, key))
         yy = top + height * (i + 0.5) / len(MODELS)
-        for r, x in [(matched, 99), (reassigned, 131)]:
-            text(fig, x, yy, f"{100 * r['correct']:.2f}", 7.45, ha="right")
-            text(fig, x + 14.5, yy, f"{100 * r['random_assignment']:.2f}", 7.45, ha="right")
-        text(fig, 168, yy, f"{matched['eligible_dyads']:,}", 7.45, ha="right")
+        contributions = []
+        for r, x in [(matched, 83.5), (reassigned, 120.1)]:
+            observed = 100 * r["correct"]
+            expected = 100 * r["random_assignment"]
+            excess = observed - expected
+            contributions.append(excess)
+            text(fig, x, yy, f"{observed:.2f}", 7.15, ha="right")
+            text(fig, x + 11.6, yy, f"{expected:.2f}", 7.15, ha="right")
+            text(fig, x + 24.5, yy, f"{excess:+.2f}".replace("-", "−"), 7.15, ha="right")
+        change = contributions[0] - contributions[1]
+        text(fig, 156.5, yy, f"{change:+.2f}".replace("-", "−"), 7.15, ha="right")
+        if joint[m,]["p025"] <= 0 <= joint[m,]["p975"]:
+            text(fig, 156.8, yy - 0.3, "†", 6.8, ha="left")
+        if (m, E) in symmetric:
+            contrast = symmetric[m, E]["excess"] - symmetric[m, "Reassigned"]["excess"]
+            if contrast * change < 0:
+                text(fig, 158.3, yy - 0.3, "‡", 6.8, ha="left")
+        text(fig, 169.2, yy, f"{matched['eligible_dyads']:,}", 7.15, ha="right")
+    text(
+        fig,
+        122,
+        173.0,
+        "Observed and expected in %. Excess and difference in percentage points.",
+        7.15,
+        ha="center",
+    )
+    text(fig, 122, 176.5, "† Joint deletion range includes zero.", 7.1, ha="center")
+    text(fig, 122, 180.0, "‡ Sign changes after consistent scoring in both drug orders.", 7.1, ha="center")
     # Separate observations from their expectations even if the two values coincide.
     for arm, dy, shape, colour, face, field, size in [
         (E, -0.355, "D", DARK, DARK, "correct", 2.85),
@@ -191,9 +224,7 @@ def draw(data):
         if min(pts) < 0 or max(pts) > 30:
             raise ValueError("Check reversal axis")
         ax.plot(pts, y + dy, shape, mec=colour, mfc=face, mew=0.87, ms=size, zorder=3)
-    panel(
-        fig, 1, 184, "d", "Continuous responses   ·   Matched expression − reassigned expression"
-    )
+    panel(fig, 1, 184, "d", "Continuous responses   ·   Matched expression − reassigned expression")
     text(fig, 168.5, 191, "Difference [95% interval]", 7.3, weight="bold", ha="right")
     ci = index(
         [
@@ -237,6 +268,8 @@ if __name__ == "__main__":
         "Within folds",
         "Paired intervals",
         "Reversals",
+        "Joint deletions",
+        "Order replay",
         "Continuous intervals",
         "Continuous ranking",
     )

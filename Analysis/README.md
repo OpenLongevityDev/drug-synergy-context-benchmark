@@ -2,7 +2,7 @@
 
 ## A six-row example with no private inputs
 
-From this directory, using Python 3.13 with NumPy installed, run
+From this directory, after installing the pinned requirements for CPython 3.13, run
 
 ```sh
 python3 evaluate.py example.csv --draws 5000 > example-results.json
@@ -15,9 +15,47 @@ python3 -m unittest discover -s . -v
 
 The JSON output gives proportions, counts and signed differences in native units. Pooled components use all records. Missing conditional AUCs are null. Coverage counts use all distinct pairs and pair–folds as denominators. Unsupported folds do not enter the ranking means. Use --tol 0.000001 for a separate score-tie check on rankings and reversals. The default uses exact ties. The optional draws give the 2.5th and 97.5th percentiles for paired concordance differences. This general interface uses its own seed and draws in batches. For the manuscript’s specific random draws use within.py below. No interval treats individual reversals as independent observations.
 
+The reversal results also give the strict recovery above each condition’s own expectation, the difference between these excesses and the fraction of stable events called switches. The last fraction weights individual events. It has a different denominator from the dyad-weighted recovery. The optional ROC-AUC diagnostic replaces pair–fold means and residuals in both orders. These replacements describe the test scores. They are unsuitable for predicting a single new observation.
+
+## Checking the study from aggregates alone
+
+From the repository root, place the accompanying workbook there or pass its path.
+
+```sh
+python3 Analysis/audit_workbook.py "Additional file 2.xlsx"
+```
+
+[audit_workbook.py](audit_workbook.py) needs openpyxl only. It validates counts and denominators, reconstructs the 160 pooled summaries from the 400 schedule-level rows of Metric counts, and combines fold results for binary and continuous within-pair concordance and reversals. It checks the AUC decomposition, the orientation-adjusted contrasts, the common line rankings, omission references, MatchMaker strata and counts of improvements after adjustment. A successful audit establishes consistency of the released aggregates. It cannot verify the underlying assignments, individual scores or resampling draws.
+
+For the intermediate audit from integer comparison counts and group indices, see the [reduced check](../INPUTS.md#reduced-check-for-primary-ranking-results). These inputs need separate authorisation.
+
 ## Replaying the study
 
-The workbook (Additional file 2, supplied with the manuscript) contains aggregates. The [plotting scripts](../Figures/README.md) run from those aggregates alone. Recomputing the underlying estimates requires the authorised record archive. Access to these records must be arranged separately, subject to the applicable data permissions. The evaluation scripts consume fixed predictions. The pair-history control additionally fits training frequencies and selects a decision threshold on the calibration partition. No script downloads any data or trains a neural network.
+The supplementary workbook, Additional file 2, contains aggregates. The [input register](../INPUTS.md) identifies source publications and the boundaries of each check. The [plotting scripts](../Figures/README.md) run from those aggregates alone. Recomputing the underlying estimates requires the authorised record archive. Access to these records must be arranged separately, subject to the applicable data permissions. The evaluation scripts consume fixed predictions. The pair-history control additionally fits training frequencies and selects a decision threshold on the calibration partition. The scripts run locally. Keep the unaltered directory structure of the approved input bundle. The additional calibrations fit simple coefficients without changing any neural weights.
+
+### Full replay from the restricted input bundle
+
+Use a fresh destination and an authorised copy of the input tree. Run these commands from the parent of Analysis with CPython 3.13 and the versions in [requirements.txt](../requirements.txt).
+
+```sh
+python3 -m unittest discover -s Analysis -v
+python3 Analysis/replay_study.py data output "Additional file 2.xlsx"
+```
+
+[replay_study.py](replay_study.py) regenerates the rotations, checks the accepted exports and runs both stages. Use `--stage primary`, then `--stage extended` to run them separately in the same output directory. Keep assertions enabled. [verify.py](verify.py), [benchmark_checks.py](benchmark_checks.py), [support_checks.py](support_checks.py) and [report_tables.py](report_tables.py) reconcile the workbook. The underlying data and the training adaptations are separate from this source distribution. The small test suite, the CSV example and the plotting scripts require no restricted data.
+
+| Scientific question | Code and inputs |
+| --- | --- |
+| Which effects depend on the evaluation panel? | [panel_checks.py](panel_checks.py) calculates metric totals for all settings, recomputes primary contrasts after omitting a cell origin or drug group, and compares two networks with their own common line rankings. The MatchMaker grids are scored on the full product but evaluated only on observed contrasts. |
+| How often does the measured class change? | [block_stability.py](block_stability.py) uses the curated cancer blocks, keeping study identity and repeat blocks. [inventory.py](inventory.py) separately checks the original release against the curation. |
+| How much does a general cellular effect explain? | [anchored_predictions.py](anchored_predictions.py) uses training pairs, cell profiles and a linear ridge control. [score_components.py](score_components.py) splits squared error into pair means and deviations. [auc_diagnostic.py](auc_diagnostic.py) attributes the change in rankings by averaging both substitution orders. |
+| Can a smaller correction help? | [anchored_predictions.py](anchored_predictions.py), [centre_calibration.py](centre_calibration.py) and [frequency_correction.py](frequency_correction.py) use fitting outcomes and calibration records only to set means, coefficients and cutoffs. The centred variant omits the entire query origin from the calibration reference. [anchor_intervals.py](anchor_intervals.py) resamples the paired test errors. |
+| Are observed switches specific to a combination? | [order_audit.py](order_audit.py) contrasts recovery above each fitted reference and counts false switches. Joint deletions describe sensitivity to panel composition. [compare_forward.py](compare_forward.py) checks both orders with shared cached inputs. |
+| Which observations drive the MatchMaker result? | [match_strata.py](match_strata.py) uses the recorded continuous responses and conservative cross-release linkage. [match_assignments.py](match_assignments.py) samples 9,999 coherent derangements on the frozen prediction grid. These are additional evaluations of fixed fits. |
+| What if the other modalities are retained? | [other_inputs.py](other_inputs.py) checks separate cell-only panels. [representations.py](representations.py) uses the single-schedule MultiSyn pilot, with and without cached two-order rescoring. [overlap.py](overlap.py) checks support, shared origins and reassignment. |
+| Are Common and the transfer checks consistent? | [common_checks.py](common_checks.py) traces eligibility, multiplicity and residual sensitivities. [support_checks.py](support_checks.py) reconstructs the scaffold counts and verifies the Common reference values, the MultiSyn technical checks and donor orderings. |
+
+The full replay starts with accepted predictions and score grids. The source-wide census and the Common sign-flip estimates use the separately rerun, saved outputs. It does not rerun raw data acquisition, source annotation or original neural fits. The optional upstream scripts [match_sources.py](match_sources.py), [match_grid.py](match_grid.py), [state_score.py](state_score.py), [modality_forward.py](modality_forward.py) and [other_forward.py](other_forward.py) require the original data releases or their respective model environments and checkpoints. They are unnecessary for a fixed-score replay. See the script headers for the input contracts.
 
 ### Recreate partitions and the training-history baseline
 
@@ -62,7 +100,7 @@ The companion `enrichment/<variant>_<fold>.npz` holds the primary records only, 
 
 ## Commands
 
-Use Python 3.13 with NumPy 2.2.4. Replace the three capitalised directory names with the archive root, a new output directory and, for the two order-dependent checks, the snapshot root or the same archive with its order indicators. Use a separate output directory for the single-model check.
+Use Python 3.13 with the pinned analysis dependencies. Replace the three capitalised directory names with the archive root, a new output directory and, for the two order-dependent checks, the snapshot root or the same archive with its order indicators. Use a separate output directory for the single-model check.
 
 ```sh
 python3 pooled.py ARCHIVE OUTPUT
@@ -90,7 +128,7 @@ The two reversals.py commands produce switch and order summaries and the corresp
 
 ## Secondary analyses
 
-The following optional analyses require separate inputs. Only the residual pilot also needs SciPy 1.15.3.
+The following optional analyses require separate inputs. The residual pilot requires SciPy 1.15.3. The extended Common audit also requires DuckDB 2.0.1.
 
 ```sh
 python3 residual.py COMMON OUTPUT

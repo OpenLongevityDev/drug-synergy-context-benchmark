@@ -181,7 +181,7 @@ def draw(data):
     cb.outline.set_visible(False)
     cb.ax.tick_params(labelsize=7.1, length=2)
     text(fig, 26, 146.5, "Score difference × 100", 8)
-    panel(fig, 1.2, 158.7, "c", "Absolute scores for selected comparisons")
+    panel(fig, 1.2, 158.7, "c", "Absolute scores for five gains over both controls and one mixed result")
     left, width, spacing = 49.2, 38.6, 2.0
     for j, title in enumerate(("Matched expression", "RNA-free", "Reassigned expression")):
         x = left + j * (width + spacing)
@@ -197,7 +197,10 @@ def draw(data):
     prev = None
     for i, (setting, model, levels) in enumerate(score_rows(data)):
         row_y = 174.8 + i * 5.0
-        if prev is not None and setting != prev:
+        if i == 5:
+            assert model == "MatchMaker" and setting == "unseen_both_2_new_drugs"
+            rule(1.2, 169, row_y - 2.5)
+        elif prev is not None and setting != prev:
             rule(1.2, 169, row_y - 2.5, "#CBD3D9")
         prev = setting
         text(fig, 1.3, row_y, "Unseen" if setting in TRANSFER[2:] else "Familiar", 7.3)

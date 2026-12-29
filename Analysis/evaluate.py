@@ -46,7 +46,7 @@ def read_rows(rows):
     for r in rows:
 
         def field(k):
-            v = r.get(k, "").strip()
+            v = (r.get(k) or "").strip()
             if not v:
                 raise ValueError("Missing field " + k)
             return v
@@ -116,6 +116,33 @@ def paired(parts, draws, seed):
     return dict(zip(ARMS[1:], np.quantile(np.vstack(sample), [0.025, 0.975], axis=0).T.tolist()))
 
 
+def auc_changes(y, scores, folds):
+    """Two orders of swapping components. Does not use y to form any score."""
+    avg = np.empty_like(scores)
+    for block in folds.values():
+        for lines in block.values():
+            ix = [j for group in lines.values() for j in group]
+            avg[ix] = scores[ix].mean(axis=0)
+
+    def rate(x):
+        wins, total = auc(y, x)
+        return wins / total
+
+    results = {}
+    for k, name in enumerate(ARMS[1:], 1):
+        values = []
+        for x, m in zip(scores.transpose(1, 0, 2), avg.transpose(1, 0, 2)):
+            base, full = rate(x[:, k]), rate(x[:, 0])
+            first = rate(m[:, 0] + (x[:, k] - m[:, k]))
+            second = rate(m[:, k] + (x[:, 0] - m[:, 0]))
+            mean = ((first - base) + (full - second)) / 2.0
+            values.append((mean, full - base - mean, full - base))
+        results[name] = dict(
+            zip(("pair_fold_mean", "deviation", "total"), np.mean(values, axis=0).tolist())
+        )
+    return results
+
+
 def evaluate(rows, draws=0, seed=20261227, tol=0.0):
     if tol < 0 or not math.isfinite(tol) or draws < 0:
         raise ValueError("Invalid tolerance or draws")
@@ -150,6 +177,7 @@ def evaluate(rows, draws=0, seed=20261227, tol=0.0):
         schedules=len(values),
         folds=len(folds),
         pooled=pooled,
+        pooled_auc_components_E_minus=auc_changes(y, scores, folds),
         pooled_E_minus={
             name: pooled["E"]["roc_auc"] - pooled[name]["roc_auc"] for name in ARMS[1:]
         },
@@ -163,6 +191,10 @@ def evaluate(rows, draws=0, seed=20261227, tol=0.0):
         rev = []
         dyads = 0
         events = 0
+        stable = 0
+        tp = np.zeros((len(values), len(ARMS)), dtype=np.int64)
+        correct = np.zeros_like(tp)
+        fp = np.zeros_like(tp)
         for f, block in folds.items():
             part = []
             switch = defaultdict(list)
@@ -194,9 +226,18 @@ def evaluate(rows, draws=0, seed=20261227, tol=0.0):
             rs = []
             for g in switch.values():
                 orient = np.array([v[0] for v in g])
-                if orient.all() or not orient.any():
-                    continue
                 signs = np.array([v[1] for v in g])
+                # Keep stable-only dyads when counting false switches. No independence
+                # is assumed between events sharing a line, combination or compound.
+                m, n = int(orient.sum()), int((~orient).sum())
+                stable += m * (m - 1) // 2 + n * (n - 1) // 2
+                ap, am = (signs[orient] > 0).sum(0), (signs[orient] < 0).sum(0)
+                bp, bm = (signs[~orient] > 0).sum(0), (signs[~orient] < 0).sum(0)
+                fp += ap * am + bp * bm
+                tp += ap * bm + am * bp
+                correct += ap * bm
+                if not m or not n:
+                    continue
                 hit = (signs[orient] > 0).mean(0) * (signs[~orient] < 0).mean(0)
                 null = (signs > 0).sum(0) * (signs < 0).sum(0) / (len(g) * (len(g) - 1))
                 rs.append(np.stack([hit, null]).mean(1))
@@ -227,8 +268,22 @@ def evaluate(rows, draws=0, seed=20261227, tol=0.0):
         result["continuous" if continuous else "binary"] = out
         if not continuous:
             r = dict(eligible_dyads=dyads, crossings=events, supported_folds=len(rev))
+            r["stable_events"] = stable
+
+            def means(numer, den):
+                vals = np.divide(
+                    numer, den, out=np.full(numer.shape, np.nan), where=np.asarray(den) > 0
+                ).mean(axis=0)
+                return {k: float(v) if np.isfinite(v) else None for k, v in zip(ARMS, vals)}
+
+            r["event_switch_rate_when_changed"] = means(tp, events)
+            r["event_false_switch_rate_when_stable"] = means(fp, stable)
+            r["event_directional_precision"] = means(correct, tp + fp)
             if rev:
                 hit, null = np.mean(rev, 0)
+                excess = hit - null
+                r["excess"] = dict(zip(ARMS, excess.tolist()))
+                r["excess_E_minus"] = dict(zip(ARMS[1:], (excess[0] - excess[1:]).tolist()))
                 r.update(
                     recovery=dict(zip(ARMS, hit.tolist())),
                     orientation_expectation=dict(zip(ARMS, null.tolist())),
