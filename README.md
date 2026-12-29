@@ -63,3 +63,9 @@ The within-pair and reversal analyses are exploratory. Recovery of a reversal re
 The manuscript supplies the aggregate workbook separately. The [input register](INPUTS.md) links to the source publications and records processed-input checksums. The [analysis guide](Analysis/README.md) lists the additional inputs needed to recompute the reported numbers. This repository excludes record-level observations, prediction archives, donor data, model weights, third-party model implementations and raw source databases. Access to these inputs depends on their respective providers and terms.
 
 The code covers evaluation of fixed predictions, the statistical control, split construction and plotting. Retraining the seven model families also requires the model releases, their adaptations, training configurations and original resolved inputs. No training credentials or external services are needed to run the example or render the figures.
+
+## Licence
+
+Copyright (c) 2026 Open Longevity. The original analysis and plotting software and its accompanying software documentation are released under the [MIT License](LICENSE).
+
+This licence does not extend to datasets, measurements, prediction tables, model weights, manuscript materials, third-party model implementations or dependencies. Their respective terms apply.
